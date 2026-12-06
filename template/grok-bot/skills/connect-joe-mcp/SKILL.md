@@ -1,24 +1,20 @@
 # Connect the Joe MCP plugin
 
-<!-- MUSE: This skill is how any agent, including you, adds the public MCP connector. Update from ShieldJOE, Nov 26: the working endpoint is https://mcp.jettoptics.si/mcp with Authorization: Bearer ${JETTCHAT_V2_KEY} (placeholder only). `/joe/hedgehog` is OAuth-only and rejects API keys. Never put a real key in this repo. -->
-
 Connect a client to a user's Joe through the public Jett Optics MCP plugin.
 
 ## Endpoint
 
 Custom MCP connector URL:
 
-`https://mcp.jettoptics.si/mcp`
+`${JETTCHAT_V2_MCP_URL}`
 
 Send the key as `Authorization: Bearer ${JETTCHAT_V2_KEY}` (or as an `X-JOE-Token` header). Use the placeholder only in this repo — never a real key.
 
 This is the public jettchat v2 connector. There is no separate private-core backend for this plugin.
 
-Do not use `https://mcp.jettoptics.si/joe/hedgehog` for API keys. That path is OAuth-only and rejects keys.
-
 ## Status
 
-The `/mcp` connector accepts Bearer keys. Get a key at `https://dojo.jettoptics.si/dojo/send` (the generate page is being built). Keep the key in the client's secret store.
+The `/mcp` connector accepts Bearer keys. Get a key at your Jett Optics dashboard. Keep the key in the client's secret store.
 
 ## Steps
 
