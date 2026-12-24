@@ -1,0 +1,16 @@
+{
+  "name": "augment-bot",
+  "private": true,
+  "type": "module",
+  "description": "Public Jett Optics augment-bot template, including the dry-run NFT and liquidity loop.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "metadata": "node scripts/build-metadata.js",
+    "verify-bundle": "node scripts/verify-bundle.js",
+    "unlock": "node scripts/unlock.js",
+    "swap": "node scripts/swap-usdc-jtx.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

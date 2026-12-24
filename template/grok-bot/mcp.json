@@ -2,7 +2,7 @@
   "mcpServers": {
     "jettchatv2": {
       "type": "http",
-      "url": "https://mcp.jettoptics.si/mcp",
+      "url": "${JETTCHAT_V2_MCP_URL}",
       "headers": {
         "Authorization": "Bearer ${JETTCHAT_V2_KEY}"
       }
