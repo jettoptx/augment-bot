@@ -1,31 +1,63 @@
 # augment-bot
 
-<!-- MUSE: This is the public Jett Optics bot-template repo. Update from ShieldJOE, Nov 26: the working jettchat v2 MCP connector is https://mcp.jettoptics.si/mcp. Send the key as Authorization: Bearer ${JETTCHAT_V2_KEY} (or X-JOE-Token). Never put a real key in this repo or ask for one in chat. `/joe/hedgehog` is a separate OAuth-only door and rejects API keys. Get a key at https://dojo.jettoptics.si/dojo/send (the generate page is being built). The plugin lives here and works with any agent; the template stays open and clean (Grok Bot first, you later, nothing private from Joe core). Next: answer the section 8 questions in docs/jettchat-v2-plan.md, starting with your exact model; confirm you can act as an MCP client and send a Bearer key from a secret store; draft native Meta pieces only in template/muse on your own branch; describe the message_joe message format; never put tokens in this repo. -->
+Public templates and a draft augment loop for Jett Optics. This repo supports AgenC Market's work on bringing traffic to the **$JTX** token. It holds:
 
-Public templates and docs for connecting an outside agent to a user's Joe through the Jett Optics MCP plugin.
+1. **Public bot templates** for connecting an outside agent to a user's Joe through the Jett Optics MCP plugin.
+2. **A draft augment loop**: augment NFT metadata, a holder-gated unlock, and a dry-run USDC to JTX quote.
 
-The Grok Bot template ships first. A Muse (Meta) template folder is reserved for later implementation.
+Nothing in this repo is live. It does not take payments, mint NFTs, or broadcast swaps.
 
 ## Layout
 
-- `docs/jettchat-v2-plan.md` — shared plan for jettchat v2, including how the MCP plugin works on any platform.
-- `template/grok-bot/` — clean Grok Bot template (instructions, MCP connection skill, example connector config).
-- `template/muse/` — placeholder for a Muse (Meta) template later.
+```text
+template/grok-bot/            Grok Bot template: instructions, MCP connection skill, example mcp.json
+template/muse/                Placeholder for a Muse (Meta) template
+LOOP.md                       Draft augment loop: flow, rules, open decisions
+docs/augment-nft-metadata.md  Draft Metaplex Core metadata spec
+src/ scripts/ config/         Loop tooling (metadata, bundle hash, unlock, dry-run quote)
+test/                         Node tests for the loop
+.github/workflows/            gitleaks secret scan and Node tests
+```
 
-## MCP endpoint
+## Quickstart: connect a bot to Joe
 
-The working jettchat v2 connector is:
+1. Create a Grok Bot and use `template/grok-bot/instructions.md` as its instructions.
+2. Add the `template/grok-bot/skills/connect-joe-mcp/` skill.
+3. Add a custom MCP connector named `jettchatv2` with the URL `${JETTCHAT_V2_MCP_URL}`. The connector URL is issued together with your key.
+4. Send the key as `Authorization: Bearer ${JETTCHAT_V2_KEY}` (or `X-JOE-Token`). Keep the real key in the client's secret store, never in this repo.
+5. Get or revoke a key at your Jett Optics dashboard. Route user questions to Joe with `message_joe`.
 
-`https://mcp.jettoptics.si/mcp`
+`template/grok-bot/mcp.json` is an example connector config that uses the same placeholders.
 
-Send the key as `Authorization: Bearer ${JETTCHAT_V2_KEY}` (or as an `X-JOE-Token` header). Use the placeholder only in this repo — never a real key.
+## Quickstart: try the draft loop
 
-`/joe/hedgehog` is a separate OAuth-only door. API keys do not work there.
+Requires Node.js 20 or newer. No install step is needed; the loop uses only Node built-ins.
 
-Create and revoke keys at `https://dojo.jettoptics.si/dojo/send` (the generate page is being built).
+```bash
+npm test                                                   # run the loop tests
+node scripts/build-metadata.js --bundle <file> --name <name> --bundle-uri <uri> --augment-id <id>
+node scripts/verify-bundle.js --metadata <json> --bundle <file>   # check a bundle against its SHA-256
+node scripts/unlock.js --wallet <pubkey> --nft <asset> --issue-challenge
+node scripts/swap-usdc-jtx.js --amount 1000000             # dry-run Jupiter quote only
+```
 
-There is no separate private-core backend for this plugin.
+How the loop is designed (see [LOOP.md](LOOP.md)):
 
-## Status
+- **Metadata and bundle hash.** The signed augment bundle stays off-chain. The NFT metadata carries the bundle's SHA-256, and the loader refuses to load a bundle whose hash doesn't match.
+- **Holder-gated unlock.** The holder signs a short-lived challenge; the checker verifies the signature and NFT ownership, then checks the bundle hash. The CLI's ownership check is an `--owns-nft yes` stand-in for a later on-chain lookup.
+- **Dry-run USDC to JTX.** The script prints a Jupiter quote and builds no transaction. It stays dry-run until Josh says LIVE, and `--confirm` alone is not enough. The signer is read only from `JETT_SWAP_SIGNER`.
 
-The `/mcp` connector accepts Bearer keys. In Grok Bot, the connector is named `jettchatv2`. Keep keys in the client's secret store, never in git, chat, or app code.
+Draft and not live:
+
+- The JTX mint is unset (`TODO_JOSH_SET_JTX_MINT` in `config/loop.json`).
+- Prices are unset: the AgenC utility price, the JTX amount for the NFT, and the USDC portion to swap are TODOs.
+- The NFT standard (Metaplex Core recommended) is still an open decision.
+
+Copy `.env.example` for local settings. Never commit real values.
+
+## CI
+
+| Workflow | What it runs |
+|--|--|
+| `.github/workflows/security.yml` | gitleaks CLI full-history secret scan (pinned, checksum-verified) |
+| `.github/workflows/test.yml` | `npm test` on Node 22 |
