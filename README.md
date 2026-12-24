@@ -9,6 +9,10 @@ The Grok Bot template ships first. A Muse (Meta) template folder is reserved for
 - `template/grok-bot/` — clean Grok Bot template (instructions, MCP connection skill, example connector config).
 - `template/muse/` — placeholder for a Muse (Meta) template later.
 
+## Loop status
+
+The NFT and liquidity loop is a draft. See `LOOP.md` and `docs/augment-nft-metadata.md`. It stays dry-run until Josh says LIVE. This repo does not take payments.
+
 ## MCP endpoint
 
 The connector URL is issued together with your key. This repo only uses the placeholder:

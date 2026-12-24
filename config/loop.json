@@ -1,0 +1,14 @@
+{
+  "status": "dry-run",
+  "liveUntilJoshSays": "LIVE",
+  "nftStandard": "metaplex-core",
+  "nftStandardNote": "Recommended default after research: Metaplex Core (~0.003 SOL per asset). Compressed NFTs stay an open decision if mint volume grows.",
+  "usdcMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "jtxMint": "TODO_JOSH_SET_JTX_MINT",
+  "jupiterQuoteUrl": "https://api.jup.ag/swap/v2/order",
+  "prices": {
+    "agencUtilityUsdc": "TODO_JOSH_SET_PRICE",
+    "augmentNftJtx": "TODO_JOSH_SET_PRICE",
+    "swapPortionBps": "TODO_JOSH_SET_PORTION"
+  }
+}
