@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "JEV tab group helper",
+  "version": "0.1.0",
+  "description": "Keeps bot-opened tabs (title starts with 'I · ') inside one 'JEV' tab group at the far left. No network, no page access.",
+  "permissions": ["tabs", "tabGroups"],
+  "background": { "service_worker": "jev-group-sw.js" }
+}

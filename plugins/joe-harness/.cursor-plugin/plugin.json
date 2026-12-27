@@ -1,0 +1,27 @@
+{
+  "name": "joe-harness",
+  "displayName": "Joe Harness",
+  "version": "0.1.0",
+  "description": "JEV hands gate (shadow-mode TypeSafe Jev checks before browser, research, spawn and irreversible actions), attach-only browser-use launcher for the Comet browser's JEV tab group, and the Comet/JEV browser rules.",
+  "author": {
+    "name": "Jett Optics"
+  },
+  "repository": "https://github.com/jettoptx/augment-bot",
+  "keywords": [
+    "joe-harness",
+    "jev-hands",
+    "jev-gate",
+    "browser-use",
+    "comet",
+    "grok-build",
+    "guardrails"
+  ],
+  "category": "developer-tools",
+  "tags": [
+    "browser",
+    "automation",
+    "safety"
+  ],
+  "skills": "./skills/",
+  "rules": "./rules/"
+}

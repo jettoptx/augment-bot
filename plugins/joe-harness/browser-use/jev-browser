@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Entry point for the jev-hands skill / Grok Build / Cursor CLI / Grok Bots (via the harness). Same env lockout as run.py.
+export BROWSER_USE_AUTO_LOGIN=false
+unset BROWSER_USE_API_KEY
+exec "$HOME/.grok/browser-use/.venv/bin/python" "$HOME/.grok/browser-use/run.py" "$@"
