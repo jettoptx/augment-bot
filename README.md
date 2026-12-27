@@ -12,12 +12,31 @@ Nothing in this repo is live. It does not take payments, mint NFTs, or broadcast
 ```text
 template/grok-bot/            Grok Bot template: instructions, MCP connection skill, example mcp.json
 template/muse/                Placeholder for a Muse (Meta) template
+plugins/joe-harness/          joe-harness plugin: JEV hands gate, browser-use launcher, rules, roadmap
+.grok-plugin/ .cursor-plugin/ Marketplace indexes that list joe-harness
 LOOP.md                       Draft augment loop: flow, rules, open decisions
 docs/augment-nft-metadata.md  Draft Metaplex Core metadata spec
 src/ scripts/ config/         Loop tooling (metadata, bundle hash, unlock, dry-run quote)
 test/                         Node tests for the loop
 .github/workflows/            gitleaks secret scan and Node tests
 ```
+
+## Plugins
+
+This repository is a plugin marketplace. It lists one plugin:
+
+- [joe-harness](plugins/joe-harness/README.md): the JEV hands gate (shadow mode), the attach-only browser-use launcher for the Comet JEV tab group, and the Comet/JEV browser rules.
+
+The marketplace indexes are `.grok-plugin/marketplace.json` (Grok Build) and `.cursor-plugin/marketplace.json` (Cursor and the Grok Build editor). Both point at `plugins/joe-harness`.
+
+To install from Grok Build:
+
+```bash
+grok plugin marketplace add jettoptx/augment-bot --git-ref plugin/joe-harness
+grok plugin install joe-harness --trust
+```
+
+Drop `--git-ref plugin/joe-harness` once this branch is merged into `main`. See [plugins/joe-harness/ROADMAP.md](plugins/joe-harness/ROADMAP.md) for the install steps, how a Grok Bot connects, WSL2 setup, and what stays private.
 
 ## Quickstart: connect a bot to Joe
 
