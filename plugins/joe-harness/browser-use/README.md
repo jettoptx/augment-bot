@@ -38,13 +38,15 @@ only xAI (tokens) and the TypeSafe score (via jev-gate).
 
 ## Install the JEV group helper
 Source (unpacked MV3, chrome.tabs + chrome.tabGroups only, no host permissions, no network):
-`~/.grok/browser-use/jev-group-ext/` (on Windows, a copy under `%USERPROFILE%\.grok\browser-use\jev-group-ext\`).
+`browser-use/jev-group-ext/` in the plugin, or `~/.grok/browser-use/jev-group-ext/` for the legacy copy (on Windows, a copy under `%USERPROFILE%\.grok\browser-use\jev-group-ext\`).
 1. In Comet open `comet://extensions` (or `chrome://extensions`), turn on **Developer mode**.
 2. **Load unpacked** -> pick `%USERPROFILE%\.grok\browser-use\jev-group-ext`.
-3. Tell the bot it is installed: `touch ~/.grok/browser-use/.jev-group-ext-approved` (or set `BU_JEV_GROUP_EXT=1`).
+3. Tell the bot it is installed: create `.jev-group-ext-approved` in the launcher's `browser-use/` folder (legacy: `touch ~/.grok/browser-use/.jev-group-ext-approved`), or set `BU_JEV_GROUP_EXT=1`.
+   This check is **advisory**: it only looks for that flag file or env var. It does not verify that the extension is really loaded in Comet.
 What it does: finds the group titled `JEV` (never recolors it) or creates it (`yellow`), keeps it leftmost (after pinned tabs)
-and expanded, and moves any tab whose title starts with `I · ` into it (also tabs opened from a JEV tab, and anything the
-launcher names via `jevSweep()` over CDP). Caveat: CDP cannot create a tab inside a group, so a new bot tab exists
+and expanded, and moves any tab whose title starts with `I · ` into it (plus anything the
+launcher names via `jevSweep()` over CDP). Tabs the user opens from a JEV tab, for example with ctrl+click, are not
+grouped: only bot tabs are. Caveat: CDP cannot create a tab inside a group, so a new bot tab exists
 ungrouped for a fraction of a second until the extension moves it.
 
 ## Bot-tab marker
@@ -55,18 +57,20 @@ set). Never to the user's own tabs. **Status: verified live** by `--test` (see S
 
 ## jev-gate hook (shadow)
 browser-use 1.0.9 has no before-action hook, so `jev_gate_hook.py` patches `BrowserLoop.wrap_tool_execute` before the first
-`Agent.run()`. It runs `~/.grok/bin/jev-gate --action X --state '{...}'` as a subprocess (the gate reads TYPESAFE_API_KEY or JEV_API_KEY
-from your environment). Mapping: python cell with submit/checkout/payment/purchase/delete/
+`Agent.run()`. It runs `jev-gate --action X --state '{...}'` as a subprocess. The gate is found next to the plugin (`../skills/jev-hands/scripts/gate.mjs`, or under `GROK_PLUGIN_ROOT`), then at the legacy `~/.grok/bin/jev-gate`. The state is redacted before it is passed on (typed values, keys and tokens, URL query strings). The gate reads TYPESAFE_API_KEY or JEV_API_KEY
+from your environment. Mapping: python cell with submit/checkout/payment/purchase/delete/
 upload/stripe/payTo -> `irreversible`; any other cell (navigate, click, type, screenshot, CDP) -> `browser`; custom tools ->
 `tool`. Exit 0 allow, 10 confirm (refuse + report), 20 block (refuse), 2 misconfig. **Shadow mode: the gate always exits 0; if the
-gate itself errors we log it and continue only because the configured mode is shadow** (non-shadow fails closed).
+gate itself errors we log it and continue only because the configured mode is shadow** (non-shadow fails closed). With `JEV_GATE_MODE=enforce` (strict), a missing key, a gate error, confirm or block all stop the step.
 Log (no secrets): `~/.grok/browser-use/logs/gate.jsonl`; the gate's own log is `~/.grok/logs/jev-hands.jsonl`.
 
 ## Call chain and remote access
 Grok Build harness -> `jev-hands` skill (`~/.grok/skills/jev-hands/SKILL.md`, section appended) -> `jev-browser` -> browser-use
 steps -> in-process jev-gate (shadow) -> Comet over CDP 127.0.0.1:9222 (JEV group only).
-Other agents can reach the same harness remotely by invoking the same entry point on the host
-(`~/.grok/browser-use/jev-browser --task "..."`). CDP stays on loopback.
+`--task` is **local only**. The launcher has no remote authentication or access boundary of its own: anyone or any
+agent that can run commands on this machine as this user can start it and drive the attached Comet. Do not expose it
+over SSH, a network service or a remote-agent bridge without adding your own authentication and authorization.
+CDP stays on loopback (`BU_CDP_URL` must be `127.0.0.1`, `localhost` or `::1` unless `BU_CDP_ALLOW_REMOTE=1`).
 
 ## Files
 `run.py` launcher, `jev-browser` wrapper, `botmark.py`, `jev_gate_hook.py`, `jev-group-ext/`, `logs/gate.jsonl`, `.venv/`

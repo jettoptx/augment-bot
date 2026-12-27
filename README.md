@@ -32,11 +32,10 @@ The marketplace indexes are `.grok-plugin/marketplace.json` (Grok Build) and `.c
 To install from Grok Build:
 
 ```bash
-grok plugin marketplace add jettoptx/augment-bot --git-ref plugin/joe-harness
-grok plugin install joe-harness --trust
+grok plugin install 'jettoptx/augment-bot@plugin/joe-harness#plugins/joe-harness' --trust
 ```
 
-Drop `--git-ref plugin/joe-harness` once this branch is merged into `main`. See [plugins/joe-harness/ROADMAP.md](plugins/joe-harness/ROADMAP.md) for the install steps, how a Grok Bot connects, WSL2 setup, and what stays private.
+The `@plugin/joe-harness` ref picks this branch and `#plugins/joe-harness` picks the plugin folder. Once this branch is merged into `main`, the ref can be dropped: `grok plugin install 'jettoptx/augment-bot#plugins/joe-harness' --trust`. See [plugins/joe-harness/ROADMAP.md](plugins/joe-harness/ROADMAP.md) for the install steps, how a Grok Bot connects, WSL2 setup, and what stays private.
 
 ## Quickstart: connect a bot to Joe
 

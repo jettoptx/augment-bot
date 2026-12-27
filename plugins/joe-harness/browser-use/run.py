@@ -31,6 +31,21 @@ os.environ["ANONYMIZED_TELEMETRY"] = "false"
 os.environ["BH_TELEMETRY"] = "0"
 
 CDP_URL = os.environ.get("BU_CDP_URL", "http://127.0.0.1:9222")          # Comet's debug port (loopback only)
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def require_loopback_cdp(url: str) -> str:
+    """CDP gives full control of the browser, so BU_CDP_URL must point at loopback unless the owner opts in."""
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    if host in LOOPBACK_HOSTS or os.environ.get("BU_CDP_ALLOW_REMOTE", "").strip() == "1":
+        return url
+    raise SystemExit(
+        f"Refusing BU_CDP_URL={url!r}: CDP must be loopback (127.0.0.1, localhost or ::1). "
+        "Set BU_CDP_ALLOW_REMOTE=1 only if you deliberately want a remote CDP endpoint.")
+
+
+require_loopback_cdp(CDP_URL)
 GROUP_FLAG = HERE / ".jev-group-ext-approved"   # the owner creates it after loading jev-group-ext into Comet
 XAI_BASE_URL = "https://api.x.ai/v1"
 DEFAULT_MODEL = os.environ.get("BU_XAI_MODEL", "grok-4")

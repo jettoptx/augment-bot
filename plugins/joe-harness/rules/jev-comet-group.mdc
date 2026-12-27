@@ -14,9 +14,10 @@ alwaysApply: true
 3. If JEV is missing or closed, recreate it with the same amber JEV styling (title 'JEV', yellow/amber), far left, expanded.
 4. Every tab a bot controls has a visible capital I at the start of its title ("I · <title>"), kept when the page
    changes its title. The user's own tabs stay unlabeled and untouched. Never close, navigate or inject into them.
-5. Call chain: Grok Build -> jev-hands skill -> `~/.grok/browser-use/jev-browser` (browser-use 1.0.9, local, xAI/Grok
-   model). `jev-gate --action browser` runs before every step (shadow mode; leave it shadow). `BROWSER_USE_AUTO_LOGIN=false`,
-   no `BROWSER_USE_API_KEY`, no Browser Use cloud/gateway. From Windows: `wsl.exe -e ~/.grok/browser-use/jev-browser ...`.
+5. Call chain: Grok Build -> jev-hands skill -> `jev-browser` (browser-use 1.0.9, local, xAI/Grok model), at
+   `<plugin root>/browser-use/jev-browser` for a plugin install (`<plugin root>` is
+   `$GROK_HOME/installed-plugins/joe-harness-<hash>/plugins/joe-harness/`), or `~/.grok/browser-use/jev-browser` for the legacy copy. `jev-gate --action browser` runs before every step (shadow mode; leave it shadow). `BROWSER_USE_AUTO_LOGIN=false`,
+   no `BROWSER_USE_API_KEY`, no Browser Use cloud/gateway. From Windows: `wsl.exe -e <path to jev-browser> ...`.
 6. No sends, posts, form submissions or purchases from the browser without the owner's explicit OK.
 Enforcement: the launcher is attach-only and refuses to open a tab until the owner installs the JEV group helper extension
-(`~/.grok/browser-use/jev-group-ext`). Everything else in this rule is an instruction.
+(`browser-use/jev-group-ext/` in the plugin, or `~/.grok/browser-use/jev-group-ext`). Everything else in this rule is an instruction.

@@ -1,21 +1,29 @@
 """Jev gate in front of every browser-use tool call (browser-use 1.0.9 has no before-action hook).
 
 Patches BrowserLoop.wrap_tool_execute (browser_use.agent.loop) before the first Agent.run(). Calls
-~/.grok/bin/jev-gate as a subprocess (so mode / holds / logging stay in the existing gate) and NEVER calls
-api.typesafe.ai itself. The gate reads its TypeSafe key (TYPESAFE_API_KEY or JEV_API_KEY) from your environment.
+jev-gate as a subprocess (so mode / holds / logging stay in the existing gate) and NEVER calls
+api.typesafe.ai itself. The gate is found next to this plugin (../skills/jev-hands/scripts/gate.mjs, or under
+GROK_PLUGIN_ROOT), then at the legacy ~/.grok/bin/jev-gate / ~/.grok/skills/jev-hands/scripts/gate.mjs. The gate reads its TypeSafe key (TYPESAFE_API_KEY or JEV_API_KEY) from your environment.
 
 Action mapping:
   python cell: irreversible words (submit/checkout/payment/purchase/delete/...) -> --action irreversible,
                everything else (navigate, click, type, screenshot, raw CDP)   -> --action browser
   custom @tools.action tool                                                   -> --action tool
-Shadow mode: the gate always exits 0 (shadowWould is only logged). If the gate itself errors (missing binary, crash,
+Privacy: the state passed to the gate (goal, python cell code) is redacted here first: typed values and form
+inputs, strings that look like keys or tokens, and URL query strings. The gate redacts again before it sends
+anything to its endpoint.
+
+Shadow mode (default): the gate always exits 0 (shadowWould is only logged). If the gate itself errors (missing binary, crash,
 unparseable output, exit 2) we log it and CONTINUE only while the gate is in shadow mode; in live mode we fail closed.
+Strict mode (JEV_GATE_MODE=enforce, or "gateMode": "enforce" in ~/.grok/jev-hands.json): fails closed. A missing key,
+a gate error, confirm or block all stop the action.
 Exit codes: 0 allow, 10 confirm, 20 block, 2 misconfig.
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import re
 import subprocess
@@ -24,7 +32,29 @@ from pathlib import Path
 from typing import Any
 
 HOME = Path.home()
-GATE = str(HOME / ".grok/bin/jev-gate")
+HERE = Path(__file__).resolve().parent
+
+
+def resolve_gate() -> list[str]:
+    """Command prefix that runs jev-gate. Plugin-relative first, then the legacy install paths."""
+    candidates: list[Path] = []
+    root = os.environ.get("GROK_PLUGIN_ROOT", "").strip()
+    if root:
+        candidates.append(Path(root) / "skills/jev-hands/scripts/gate.mjs")
+        # A git install checks out the whole repo; the plugin then sits in its plugins/joe-harness subfolder.
+        candidates.append(Path(root) / "plugins/joe-harness/skills/jev-hands/scripts/gate.mjs")
+    candidates.append(HERE.parent / "skills/jev-hands/scripts/gate.mjs")
+    candidates.append(HOME / ".grok/bin/jev-gate")
+    candidates.append(HOME / ".grok/skills/jev-hands/scripts/gate.mjs")
+    for c in candidates:
+        if c.is_file():
+            if c.suffix == ".mjs" or not os.access(c, os.X_OK):
+                return [os.environ.get("JEV_GATE_NODE", "node"), str(c)]
+            return [str(c)]
+    return [str(HOME / ".grok/bin/jev-gate")]  # missing: the subprocess error is handled by _allowed()
+
+
+GATE = resolve_gate()
 LOG = HOME / ".grok/browser-use/logs/gate.jsonl"
 ALLOW, CONFIRM, BLOCK, MISCONFIG = 0, 10, 20, 2
 
@@ -40,6 +70,78 @@ CLICK_RE = re.compile(
     r"(?:click(?:_at_xy)?|mouse\.click|Input\.dispatchMouseEvent)\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)",
     re.I,
 )
+
+
+# --- redaction (before anything is handed to the gate) ---------------------------------------------------------------
+
+SENSITIVE_KEYS = {
+    "text", "typed", "typed_text", "typedtext", "value", "values", "input", "inputs", "form", "form_data",
+    "form_values", "form_fields", "field", "fields", "password", "passwd", "pass", "pwd", "secret", "secrets",
+    "token", "tokens", "api_key", "apikey", "key", "authorization", "auth", "cookie", "cookies", "credential",
+    "credentials", "otp", "pin", "cvv", "ssn", "email", "query", "param", "params", "search", "fill", "content",
+    "body", "payload", "clipboard",
+}
+TYPED_CALL_RE = re.compile(
+    r"\b((?:type_secret|insert_?text|send_keys|press_sequentially|fill|type|write|paste)\s*\()([^)]*)\)", re.I)
+QUOTED_RE = re.compile(r"(['\"`])((?:\\.|(?!\1).)*)\1")
+ASSIGN_RE = re.compile(
+    r"\b((?:text|value|typed|input|password|passwd|pwd|secret|token|api_?key|otp|pin)\s*[:=]\s*)"
+    r"(['\"`])((?:\\.|(?!\2).)*)\2", re.I)
+URL_RE = re.compile(r"\b([a-z][a-z0-9+.-]*://)([^\s'\"`<>)\\\\]+)", re.I)
+KEY_PREFIX_RE = re.compile(
+    r"\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{8,}|\bxai-[A-Za-z0-9_-]{8,}|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}|"
+    r"\bgithub_pat_[A-Za-z0-9_]{16,}|\bxox[abprs]-[A-Za-z0-9-]{8,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|"
+    r"\bAIza[0-9A-Za-z_-]{20,}|\bglpat-[A-Za-z0-9_-]{16,}|\bnpm_[A-Za-z0-9]{20,}|\bwhsec_[A-Za-z0-9+/=]{8,}|"
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}|"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)")
+BEARER_RE = re.compile(r"\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}", re.I)
+LONG_TOKEN_RE = re.compile(r"[A-Za-z0-9_+/=-]{24,}")
+
+
+def _shannon(s: str) -> float:
+    return -sum((s.count(c) / len(s)) * math.log2(s.count(c) / len(s)) for c in set(s))
+
+
+def _looks_high_entropy(s: str) -> bool:
+    has_alpha = bool(re.search(r"[A-Za-z]", s))
+    if not (has_alpha and re.search(r"[0-9]", s)):
+        return False
+    if re.fullmatch(r"[0-9a-fA-F]+", s) and len(s) >= 32:
+        return True
+    return _shannon(s) >= 3.5
+
+
+def _redact_url(m: re.Match[str]) -> str:
+    scheme, rest = m.group(1), m.group(2)
+    rest = re.sub(r"^[^@/?#]*@", "", rest)  # drop userinfo
+    cut = min([i for i in (rest.find("?"), rest.find("#")) if i >= 0], default=-1)
+    if cut >= 0:
+        rest = rest[:cut] + ("?[redacted]" if rest[cut] == "?" else "#[redacted]")
+    return scheme + rest
+
+
+def redact_string(s: str) -> str:
+    s = URL_RE.sub(_redact_url, s)
+    s = TYPED_CALL_RE.sub(lambda m: m.group(1) + QUOTED_RE.sub(lambda q: q.group(1) + "[redacted]" + q.group(1), m.group(2)) + ")", s)
+    s = ASSIGN_RE.sub(lambda m: m.group(1) + m.group(2) + "[redacted]" + m.group(2), s)
+    s = KEY_PREFIX_RE.sub("[redacted-key]", s)
+    s = BEARER_RE.sub(lambda m: m.group(1) + " [redacted-key]", s)
+    s = LONG_TOKEN_RE.sub(lambda m: "[redacted-key]" if _looks_high_entropy(m.group(0)) else m.group(0), s)
+    return s
+
+
+def redact_state(value: Any, key: str = "") -> Any:
+    if key and key.lower() in SENSITIVE_KEYS:
+        if value is None or isinstance(value, (bool, int, float)):
+            return value
+        return "[redacted]"
+    if isinstance(value, str):
+        return redact_string(value)
+    if isinstance(value, (list, tuple)):
+        return [redact_state(v) for v in value]
+    if isinstance(value, dict):
+        return {k: redact_state(v, str(k)) for k, v in value.items()}
+    return value
 
 
 def click_coords(tool: str, args: dict[str, Any]) -> dict[str, float] | None:
@@ -95,7 +197,7 @@ def gate_sync(action: str, state: dict[str, Any], label: str = "") -> dict[str, 
     res: dict[str, Any] = {"action": action, "label": label}
     try:
         p = subprocess.run(
-            [GATE, "--action", action, "--state", json.dumps(state, default=str)],
+            [*GATE, "--action", action, "--state", json.dumps(redact_state(state), default=str)],
             capture_output=True, text=True, timeout=30, env=_gate_env(),
         )
         res["exit"] = p.returncode
@@ -115,11 +217,17 @@ def gate_sync(action: str, state: dict[str, Any], label: str = "") -> dict[str, 
 
 
 def _configured_mode() -> str:
+    gate_mode = os.environ.get("JEV_GATE_MODE", "").strip().lower()
+    if gate_mode:
+        return gate_mode
     m = os.environ.get("JEV_HANDS_MODE", "").strip().lower()
     if m:
         return m
     try:
-        return str(json.loads((HOME / ".grok/jev-hands.json").read_text()).get("mode", "shadow")).lower()
+        cfg = json.loads((HOME / ".grok/jev-hands.json").read_text())
+        if str(cfg.get("gateMode", "")).strip().lower() == "enforce":
+            return "enforce"
+        return str(cfg.get("mode", "shadow")).lower()
     except Exception:
         return "shadow"
 
@@ -132,7 +240,8 @@ def _allowed(res: dict[str, Any]) -> tuple[bool, str]:
         return False, res.get("reason") or "needs owner confirmation"
     if code == BLOCK:
         return False, res.get("reason") or "blocked by Jev"
-    # gate error (no binary, crash, unparseable output, exit 2): continue only because the gate is in shadow mode
+    # gate error (no binary, crash, unparseable output, exit 2): continue only because the gate is in shadow mode.
+    # enforce (strict), live and any other non-shadow mode fail closed.
     if _configured_mode() == "shadow":
         return True, ""
     return False, "Jev gate error in non-shadow mode"

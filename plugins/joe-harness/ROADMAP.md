@@ -7,15 +7,14 @@ Short path from this repo to a working Joe harness in Grok Build, and how a Grok
 The repository root is a marketplace. It lists one plugin, `joe-harness`, from `plugins/joe-harness`.
 
 ```bash
-grok plugin marketplace add jettoptx/augment-bot --git-ref plugin/joe-harness
-grok plugin install joe-harness --trust
+grok plugin install 'jettoptx/augment-bot@plugin/joe-harness#plugins/joe-harness' --trust
 ```
 
-Use `--git-ref plugin/joe-harness` until this branch is merged into `main`. After the merge, leave the flag off.
+The `@plugin/joe-harness` ref picks this branch and `#plugins/joe-harness` picks the plugin folder. Once this branch is merged into `main`, the ref can be dropped: `grok plugin install 'jettoptx/augment-bot#plugins/joe-harness' --trust`.
 
 Grok Build reads `.grok-plugin/marketplace.json`. Cursor and the Grok Build editor read `.cursor-plugin/marketplace.json`. Both indexes point at the same folder.
 
-The plugin loads the `jev-hands` skill and the browser rules. The browser-use launcher still needs its own Python environment; see [README.md](README.md).
+The plugin loads the `jev-hands` skill. Grok plugins have no rules component, so the browser rules are **not** loaded by the install: merge `rules/AGENTS.md` into `~/.grok/AGENTS.md` by hand (see [README.md](README.md), Install step 3). The browser-use launcher still needs its own Python environment; see [README.md](README.md).
 
 ## 2. Connect a Grok Bot
 
@@ -52,7 +51,7 @@ Never commit the values.
 4. Comet runs on Windows. WSL2 can reach its local debug port at `127.0.0.1:9222` when mirrored networking is on. Turning that on is the owner's decision.
 5. The owner starts Comet with the debug port, loads `browser-use/jev-group-ext/` unpacked, then approves it as the README describes.
 6. Check with `~/.grok/browser-use/jev-browser --check`, then `--test`.
-7. Leave the gate in shadow mode unless the owner decides otherwise.
+7. Leave the gate in shadow mode unless the owner decides otherwise. Shadow mode never blocks: with no key, or when the gate errors, every action is allowed. For a gate that fails closed, set `JEV_GATE_MODE=enforce` (see "Gate modes" in [README.md](README.md)).
 
 ## 4. Private pieces that stay out
 

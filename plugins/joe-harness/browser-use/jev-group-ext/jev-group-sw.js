@@ -41,15 +41,9 @@ function maybeClaim(tab) {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (info.title || info.status) maybeClaim(tab); });
-chrome.tabs.onCreated.addListener(async (tab) => {
-  // a tab opened from a tab that is already in JEV stays in JEV
-  if (tab.openerTabId == null) return;
-  try {
-    const opener = await chrome.tabs.get(tab.openerTabId);
-    const g = opener.groupId >= 0 ? await chrome.tabGroups.get(opener.groupId) : null;
-    if (g && g.title === TITLE) serial(() => claim(tab.id));
-  } catch (e) {}
-});
+// Only bot tabs are grouped: a tab whose title starts with 'I · ' (see maybeClaim), or one the launcher names
+// through jevClaim / jevSweep. Tabs the user opens from a JEV tab (for example with ctrl+click) are left alone,
+// even though they have an opener inside the JEV group.
 
 // Called by the launcher over CDP (Runtime.evaluate on this service worker): group every 'I · ' tab now.
 globalThis.jevSweep = () => serial(async () => {
