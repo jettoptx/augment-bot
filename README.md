@@ -7,6 +7,174 @@ Public templates and a draft augment loop for Jett Optics. This repo supports Ag
 
 Nothing in this repo is live. It does not take payments, mint NFTs, or broadcast swaps.
 
+## Repo wireframe
+
+This diagram maps every folder in the repository and the outside services those folders talk to. Dashed links mark the private harness pieces that stay out of this repo.
+
+```mermaid
+flowchart TB
+  subgraph templates["template"]
+    subgraph grokbot["template/grok-bot"]
+      gbInst["instructions.md"]
+      gbSkill["skills/connect-joe-mcp/SKILL.md"]
+      gbMcp["mcp.json"]
+    end
+    muse["template/muse: placeholder for a Muse (Meta) template"]
+  end
+
+  mcpExt["external: jettchatv2 MCP connector, message_joe tool (${JETTCHAT_V2_MCP_URL})"]
+  gbInst --> mcpExt
+  gbSkill --> mcpExt
+  gbMcp --> mcpExt
+
+  subgraph markets["marketplace indexes"]
+    grokMkt[".grok-plugin/marketplace.json"]
+    cursorMkt[".cursor-plugin/marketplace.json"]
+  end
+
+  subgraph harness["plugins/joe-harness"]
+    grokPlug[".grok-plugin/plugin.json"]
+    cursorPlug[".cursor-plugin/plugin.json"]
+    roadmap["ROADMAP.md: install steps, Grok Bot connect, WSL2 setup, private pieces"]
+
+    subgraph gateBox["JEV hands gate"]
+      jevSkill["skills/jev-hands/SKILL.md"]
+      gateMjs["scripts/gate.mjs (jev-gate)"]
+      gateModes["modes: shadow (default), live, enforce, off"]
+      gateLogs["local log: ~/.grok/logs/jev-hands.jsonl"]
+    end
+
+    subgraph browserBox["browser-use for Comet"]
+      launcher["jev-browser / run.py: attach-only over local CDP 127.0.0.1:9222"]
+      botmark["botmark.py: adds the I · title prefix to bot tabs"]
+      groupExt["jev-group-ext: unpacked MV3 helper, keeps bot tabs in the amber JEV tab group"]
+      gateHook["jev_gate_hook.py: calls the gate before every browser-use tool call"]
+    end
+
+    subgraph rulesBox["rules"]
+      agentsMd["rules/AGENTS.md (Grok Build)"]
+      cursorRule["rules/jev-comet-group.mdc (Cursor)"]
+    end
+  end
+
+  grokMkt --> harness
+  cursorMkt --> harness
+  grokPlug --> jevSkill
+  cursorPlug --> jevSkill
+  cursorPlug --> agentsMd
+
+  jevSkill --> gateMjs
+  gateMjs --> gateModes
+  gateMjs --> gateLogs
+  jevApi["external: TypeSafe Jev at api.typesafe.ai/v1/systemone"]
+  gateMjs --> jevApi
+
+  gateHook --> gateMjs
+  launcher --> gateHook
+  launcher --> botmark
+  launcher --> groupExt
+  cometExt["external: the already-running Comet browser"]
+  launcher --> cometExt
+  botmark --> cometExt
+  groupExt --> cometExt
+  agentsMd --> launcher
+  cursorRule --> launcher
+
+  noca["external, private: NOCA controller layer (NVIDIA open-source agent tool)"]
+  eyeCv["external, private: eye-tracking and computer-vision components"]
+  noca -.-> harness
+  eyeCv -.-> harness
+
+  subgraph loop["draft augment loop"]
+    loopMd["LOOP.md"]
+    nftDoc["docs/augment-nft-metadata.md"]
+    loopCfg["config/loop.json"]
+    envEx[".env.example"]
+    subgraph srcBox["src"]
+      srcMeta["metadata.js"]
+      srcHash["hash.js"]
+      srcLoader["loader.js"]
+      srcUnlock["unlock.js"]
+      srcSign["solana-sign.js"]
+      srcSwap["swap.js"]
+      srcB58["base58.js"]
+      srcCfg["config.js"]
+    end
+    subgraph scriptsBox["scripts"]
+      buildMeta["build-metadata.js"]
+      verifyBundle["verify-bundle.js"]
+      unlockCli["unlock.js"]
+      swapCli["swap-usdc-jtx.js (dry-run)"]
+    end
+  end
+
+  loopMd --> nftDoc
+  loopMd --> srcBox
+  nftDoc --> srcMeta
+  loopCfg --> srcCfg
+  envEx --> srcCfg
+  srcHash --> srcMeta
+  srcHash --> srcLoader
+  srcMeta --> srcLoader
+  srcLoader --> srcUnlock
+  srcSign --> srcUnlock
+  srcB58 --> srcSign
+  srcCfg --> srcSwap
+  srcMeta --> buildMeta
+  srcLoader --> verifyBundle
+  srcUnlock --> unlockCli
+  srcSwap --> swapCli
+
+  subgraph tests["test"]
+    tLoader["loader.test.js"]
+    tMeta["metadata.test.js"]
+    tSwap["swap.test.js"]
+    tUnlock["unlock.test.js"]
+    tGate["joe-harness-gate.test.js"]
+    tHygiene["repo-hygiene.test.js: scans every file in the repo"]
+    tHelp["helpers.js"]
+  end
+
+  tHelp --> tLoader
+  tHelp --> tMeta
+  tHelp --> tUnlock
+  tLoader --> srcLoader
+  tMeta --> srcMeta
+  tSwap --> srcSwap
+  tUnlock --> srcUnlock
+  tGate --> gateMjs
+
+  subgraph ci[".github/workflows"]
+    secYml["security.yml: gitleaks full-history secret scan"]
+    testYml["test.yml: npm test on Node 22"]
+  end
+
+  testYml --> tests
+```
+
+### Parts at a glance
+
+| Part | Path | What it does | Status |
+| --- | --- | --- | --- |
+| Grok Bot template | `template/grok-bot/` (`instructions.md`, `skills/connect-joe-mcp/SKILL.md`, `mcp.json`) | Public starting point for a Grok Bot that routes a user's questions to Joe through the `jettchatv2` MCP connector and the `message_joe` tool. Connector URL and key stay as `${JETTCHAT_V2_MCP_URL}` and `${JETTCHAT_V2_KEY}`. | public template |
+| Muse template | `template/muse/` | Reserved folder for a Muse (Meta) template. Connect notes use the same MCP placeholders. | placeholder |
+| Marketplace indexes | `.grok-plugin/marketplace.json`, `.cursor-plugin/marketplace.json` | List the `joe-harness` plugin for Grok Build, Cursor, and the Grok Build editor. Both point at `plugins/joe-harness`. | public |
+| JEV hands gate | `plugins/joe-harness/skills/jev-hands/` (`SKILL.md`, `scripts/gate.mjs`, `jev-gate`) | Asks TypeSafe Jev at `api.typesafe.ai/v1/systemone` before browser, research, spawn, or irreversible actions. Modes are shadow (default), live, enforce, and off. Verdicts append to `~/.grok/logs/jev-hands.jsonl`. | public plugin (shadow by default) |
+| browser-use for Comet | `plugins/joe-harness/browser-use/` (`jev-browser`, `run.py`, `botmark.py`, `jev-group-ext/`, `jev_gate_hook.py`) | Attach-only launcher for an already-running Comet over local CDP `127.0.0.1:9222`. `botmark.py` prefixes bot tab titles with `I · `. The unpacked MV3 helper keeps those tabs in the amber JEV tab group. `jev_gate_hook.py` calls the gate before every browser-use tool call. | public plugin (shadow by default) |
+| Rules | `plugins/joe-harness/rules/AGENTS.md`, `plugins/joe-harness/rules/jev-comet-group.mdc` | Grok Build global rules and the Cursor rule: attach only, JEV group only, `I · ` bot tabs, no sends, posts, or purchases without the owner's OK. | public plugin (shadow by default) |
+| Roadmap | `plugins/joe-harness/ROADMAP.md` | Install steps, how a Grok Bot connects, WSL2 setup, and the private pieces that stay out of this plugin. | public plugin (shadow by default) |
+| Plugin manifests | `plugins/joe-harness/.grok-plugin/plugin.json`, `plugins/joe-harness/.cursor-plugin/plugin.json` | Plugin metadata. The Grok manifest loads skills. The Cursor manifest also points at the rules folder. | public plugin (shadow by default) |
+| NOCA and eye-tracking / computer vision | not in this repo | NOCA is the NVIDIA open-source agent tool used as the harness controller layer. Eye-tracking and computer-vision components are separate and private. | private (not in repo) |
+| Draft augment loop | `LOOP.md`, `docs/augment-nft-metadata.md`, `config/loop.json`, `.env.example` | Draft flow, Metaplex Core metadata spec, loop config with unset mint and prices, and local env placeholders. | draft |
+| Loop source | `src/` (`metadata.js`, `hash.js`, `loader.js`, `unlock.js`, `solana-sign.js`, `swap.js`, `base58.js`, `config.js`) | Builds and validates augment metadata, hashes the off-chain bundle, verifies a holder signature, and quotes a USDC to JTX swap without sending a transaction. | draft |
+| Loop scripts | `scripts/` (`build-metadata.js`, `verify-bundle.js`, `unlock.js`, `swap-usdc-jtx.js`) | CLI wrappers for metadata, bundle hash check, holder-gated unlock, and a dry-run Jupiter quote. | draft |
+| Tests | `test/` (`loader.test.js`, `metadata.test.js`, `swap.test.js`, `unlock.test.js`, `joe-harness-gate.test.js`, `repo-hygiene.test.js`, `helpers.js`) | Node tests for the draft loop, the JEV hands gate, and repo hygiene. `helpers.js` supplies sample bundle bytes and test keypairs. | tests |
+| CI | `.github/workflows/security.yml`, `.github/workflows/test.yml` | gitleaks full-history secret scan, and `npm test` on Node 22. | CI |
+
+### What is Jev
+
+TypeSafe Jev is the scoring service the JEV hands gate asks before browser, research, spawn, or irreversible actions. It answers Choice / Score / Noul style questions, and the gate turns that into allow, confirm, or block. The gate defaults to shadow mode, which only logs what it would decide and never blocks. It only acts on verdicts in live mode, and enforce is the opt-in strict mode that fails closed. Off skips Jev. See [Gate modes](plugins/joe-harness/README.md#gate-modes).
+
 ## Layout
 
 ```text

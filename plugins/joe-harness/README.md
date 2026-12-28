@@ -71,6 +71,35 @@ cat "$PLUGIN_DIR/rules/AGENTS.md" >> ~/.grok/AGENTS.md
 cp "$PLUGIN_DIR/rules/jev-comet-group.mdc" ~/.cursor/rules/    # Cursor only
 ```
 
+## Gate flow
+
+Browser-use tool calls go through `jev_gate_hook.py`; other gated actions (browser, research, spawn, irreversible) call `gate.mjs` directly. The gate asks TypeSafe Jev and turns the answer into allow, confirm, or block. An allowed browser-use step then runs in the attach-only launcher, in the amber JEV tab group in Comet.
+
+```mermaid
+flowchart LR
+  buCall["browser-use tool call"]
+  hook["jev_gate_hook.py"]
+  action["other gated action: browser, research, spawn, irreversible"]
+  gate["gate.mjs (jev-gate)"]
+  jev["TypeSafe Jev: api.typesafe.ai/v1/systemone"]
+  verdict{"verdict"}
+  allow["allow: run the step"]
+  confirm["confirm: ask the owner"]
+  block["block: stop the step"]
+  launcher["browser-use launcher (attach-only)"]
+  comet["Comet: amber JEV tab group"]
+
+  buCall --> hook --> gate
+  action --> gate
+  gate --> jev --> verdict
+  verdict --> allow
+  verdict --> confirm
+  verdict --> block
+  allow --> launcher --> comet
+```
+
+In shadow mode the verdict is only logged.
+
 ## Gate modes
 
 | Mode | How to set it | Behavior |
