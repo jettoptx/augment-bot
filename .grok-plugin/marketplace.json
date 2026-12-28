@@ -1,0 +1,26 @@
+{
+  "name": "augment-bot",
+  "description": "Jett Optics plugins for Grok Build and Cursor.",
+  "owner": {
+    "name": "Jett Optics"
+  },
+  "plugins": [
+    {
+      "name": "joe-harness",
+      "source": "./plugins/joe-harness",
+      "description": "JEV hands gate (shadow mode), attach-only browser-use launcher for the Comet JEV tab group, and the Comet/JEV browser rules.",
+      "category": "developer-tools",
+      "version": "0.1.0",
+      "author": {
+        "name": "Jett Optics"
+      },
+      "homepage": "https://github.com/jettoptx/augment-bot/tree/plugin/joe-harness/plugins/joe-harness",
+      "keywords": [
+        "joe-harness",
+        "jev-hands",
+        "browser-use",
+        "guardrails"
+      ]
+    }
+  ]
+}
